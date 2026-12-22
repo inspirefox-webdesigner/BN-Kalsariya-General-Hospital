@@ -131,24 +131,61 @@ $("#theme").onclick = () => {
 $("#f").onsubmit = (e) => {
   e.preventDefault();
   const form = e.currentTarget;
+  const statusEl = $("#appointment-status");
+  const button = form.querySelector('button[type="submit"]');
   const value = (name) => form.elements.namedItem(name).value.trim();
+
+  const data = {
+    patientName: value("patientName"),
+    phone: value("phone"),
+    department: value("department"),
+    preferredDate: value("preferredDate"),
+    message: value("message"),
+  };
+
   const message = [
     "Hello BN Kalsariya General Hospital, I would like to request an appointment.",
-    `Name: ${value("patientName")}`,
-    `Phone: ${value("phone")}`,
-    `Department: ${value("department")}`,
-    `Preferred date: ${value("preferredDate") || "Not specified"}`,
-    `Message: ${value("message") || "None"}`,
+    `Name: ${data.patientName}`,
+    `Phone: ${data.phone}`,
+    `Department: ${data.department}`,
+    `Preferred date: ${data.preferredDate || "Not specified"}`,
+    `Message: ${data.message || "None"}`,
   ].join("\n");
+
   const whatsappUrl = `https://wa.me/919537846084?text=${encodeURIComponent(message)}`;
+
   const whatsappWindow = window.open(whatsappUrl, "_blank");
-  if (whatsappWindow) {
-    whatsappWindow.opener = null;
-    $("#appointment-status").textContent =
-      "WhatsApp opened with your details. Review the message and tap Send to submit your request.";
-  } else {
-    window.location.assign(whatsappUrl);
-  }
+  if (whatsappWindow) whatsappWindow.opener = null;
+
+  statusEl.textContent = "Saving your request...";
+  button.disabled = true;
+
+  fetch("https://script.google.com/macros/s/AKfycbxecEjbdkUkV83PiIP9wpsafGo_cWpqYGk8AIwz5EYG9VJj2vrskhK0aVVhm1AZfqrdqA/exec", {
+    method: "POST",
+    body: JSON.stringify(data),
+  })
+    .then((res) => res.json())
+    .then((result) => {
+      if (result.status === "success") {
+        statusEl.textContent =
+          "Saved! WhatsApp opened with your details. Tap Send to submit your request.";
+      } else {
+        statusEl.textContent =
+          "WhatsApp opened, but saving failed. Please call us directly.";
+        console.error(result.message);
+      }
+    })
+    .catch((error) => {
+      statusEl.textContent =
+        "WhatsApp opened, but saving failed. Please call us directly.";
+      console.error(error);
+    })
+    .finally(() => {
+      button.disabled = false;
+      form.reset();
+    });
+
+  if (!whatsappWindow) window.location.assign(whatsappUrl);
 };
 const fine = matchMedia("(pointer:fine)").matches;
 if (fine) {
